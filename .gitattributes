@@ -1,2 +1,149 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Priority Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card-high { border-left: 5px solid #dc3545; }
+        .card-medium { border-left: 5px solid #fd7e14; }
+        .card-low { border-left: 5px solid #198754; }
+    </style>
+</head>
+<body>
+
+<div class="container py-5">
+    <h2 class="mb-4 text-center">STUDY SYNC</h2>
+
+    <div id="reminderView" class="alert alert-info d-none" role="alert">
+        <span id="reminderText"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Add New Task</h5>
+                    <form id="taskForm">
+                        <div class="mb-3">
+                            <label class="form-label">Task Name</label>
+                            <input type="text" id="taskName" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Subject</label>
+                            <input type="text" id="subject" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Deadline</label>
+                            <input type="date" id="deadline" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Urgency</label>
+                            <select id="urgency" class="form-select">
+                                <option value="1">High</option>
+                                <option value="2">Medium</option>
+                                <option value="3">Low</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Submit</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <h5 class="mb-3">Dashboard (Sorted by Priority)</h5>
+            <div id="taskDashboard" class="row">
+                </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const taskForm = document.getElementById('taskForm');
+    const taskDashboard = document.getElementById('taskDashboard');
+    const reminderView = document.getElementById('reminderView');
+    const reminderText = document.getElementById('reminderText');
+
+    // Initialize logic
+    document.addEventListener('DOMContentLoaded', renderTasks);
+
+    taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const newTask = {
+            id: Date.now(),
+            name: document.getElementById('taskName').value,
+            subject: document.getElementById('subject').value,
+            deadline: document.getElementById('deadline').value,
+            urgency: document.getElementById('urgency').value,
+            // Simple score calculation: Lower score = Higher priority
+            score: calculateScore(document.getElementById('deadline').value, document.getElementById('urgency').value)
+        };
+
+        const tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+        tasks.push(newTask);
+        localStorage.setItem('tasks', JSON.stringify(tasks));
+        
+        taskForm.reset();
+        renderTasks();
+    });
+
+    function calculateScore(date, urgency) {
+        const daysLeft = Math.ceil((new Date(date) - new Date()) / (1000 * 60 * 60 * 24));
+        return parseInt(urgency) * 10 + (daysLeft > 0 ? daysLeft : 0);
+    }
+
+    function renderTasks() {
+        const tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+        
+        // Sort by priority score (lowest first)
+        tasks.sort((a, b) => a.score - b.score);
+
+        // Filter for Reminder (Due within 24 hours)
+        const dueSoon = tasks.filter(t => {
+            const diff = new Date(t.deadline) - new Date();
+            return diff > 0 && diff <= 86400000;
+        });
+
+        if(dueSoon.length > 0) {
+            reminderView.classList.remove('d-none');
+            reminderText.innerText = `⚠️ ${dueSoon.length} tasks due today!`;
+        } else {
+            reminderView.classList.add('d-none');
+        }
+
+        taskDashboard.innerHTML = tasks.map(task => `
+            <div class="col-md-6 mb-3">
+                <div class="card shadow-sm ${getBadgeClass(task.urgency)}">
+                    <div class="card-body">
+                        <h6>${task.name} <small class="text-muted">(${task.subject})</small></h6>
+                        <p class="mb-1 text-muted">Due: ${task.deadline}</p>
+                        <span class="badge ${getBadgeColor(task.urgency)} mb-2">
+                            ${task.urgency == 1 ? 'High' : task.urgency == 2 ? 'Medium' : 'Low'}
+                        </span>
+                        <br>
+                        <button class="btn btn-sm btn-outline-success" onclick="markDone(${task.id})">Mark as Done</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function getBadgeClass(u) { return u == 1 ? 'card-high' : u == 2 ? 'card-medium' : 'card-low'; }
+    function getBadgeColor(u) { return u == 1 ? 'bg-danger' : u == 2 ? 'bg-warning' : 'bg-success'; }
+
+    window.markDone = (id) => {
+        let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+        tasks = tasks.filter(t => t.id !== id);
+        localStorage.setItem('tasks', JSON.stringify(tasks));
+        renderTasks();
+    };
+</script>
+
+</body>
+</html>
